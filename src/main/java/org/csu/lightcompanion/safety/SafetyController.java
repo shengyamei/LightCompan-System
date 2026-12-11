@@ -11,8 +11,11 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.util.LinkedHashMap;
+import java.util.Map;
+
 /**
- * 安全底座接口：红牌检测（匿名可用，白名单）+ 红牌规则说明。
+ * 安全底座接口：红牌检测（匿名可用，白名单）、红牌规则说明与免责声明文案。
  * 红牌提示不提供"永久关闭"，只返回提示文案。
  */
 @RestController
@@ -21,6 +24,7 @@ import org.springframework.web.bind.annotation.RestController;
 public class SafetyController {
 
     private final SafetyService safetyService;
+    private final DisclaimerLibrary disclaimerLibrary;
 
     public record CheckRequest(@NotBlank(message = "请输入需要检测的内容") String text) {
     }
@@ -36,5 +40,17 @@ public class SafetyController {
     @GetMapping("/rules")
     public ApiResponse<java.util.List<SafetyService.RedFlagRule>> rules() {
         return ApiResponse.ok(safetyService.allRules());
+    }
+
+    /**
+     * 免责声明与合规文案（成员D）：供首页固定展示与红牌弹窗使用，匿名可读。
+     */
+    @GetMapping("/disclaimer")
+    public ApiResponse<Map<String, Object>> disclaimer() {
+        Map<String, Object> map = new LinkedHashMap<>();
+        map.put("version", disclaimerLibrary.version());
+        map.put("reviewer", disclaimerLibrary.reviewer());
+        map.put("items", disclaimerLibrary.all());
+        return ApiResponse.ok(map);
     }
 }

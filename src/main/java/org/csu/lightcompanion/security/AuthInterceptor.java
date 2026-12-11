@@ -14,7 +14,7 @@ import java.util.Set;
 
 /**
  * 登录鉴权拦截器：
- * - 白名单（注册/登录/健康检查/红牌检测/百科只读/演示管理健康检查）免登录；
+ * - 白名单（注册/登录/健康检查/红牌检测/红牌规则/免责声明/百科只读）免登录；
  * - 其余接口校验 Authorization: Bearer <token>，失败返回 401；
  * - 请求结束后写入接口访问审计（脱敏，仅记录方法+URI）。
  */
@@ -27,6 +27,8 @@ public class AuthInterceptor implements HandlerInterceptor {
             "/api/auth/register",
             "/api/admin/health",
             "/api/safety/check",
+            "/api/safety/rules",
+            "/api/safety/disclaimer",
             "/api/knowledge"
     );
 

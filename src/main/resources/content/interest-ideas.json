@@ -1,0 +1,27 @@
+{
+  "version": "interest-ideas-v1.0",
+  "source": "成员D《内容安全任务表》· 兴趣小尝试 20 条（2026-12-11 入库）",
+  "updatedAt": "2026-12-11",
+  "ideas": [
+    { "id": 1, "topic": "创作", "title": "用 3 分钟随手画一张简笔画", "minutes": 3, "note": "不追求好看" },
+    { "id": 2, "topic": "音乐", "title": "找一首陌生的轻音乐，闭眼完整听完", "minutes": 5, "note": "只感受声音" },
+    { "id": 3, "topic": "创作", "title": "写三行短诗", "minutes": 5, "note": "不讲究格律" },
+    { "id": 4, "topic": "自然", "title": "观察窗外植物，记录它当下的样子", "minutes": 3, "note": "看一眼窗外即可" },
+    { "id": 5, "topic": "运动", "title": "学一个简单的手部拉伸动作", "minutes": 2, "note": "动作轻缓" },
+    { "id": 6, "topic": "安静", "title": "整理相册，删掉不再需要的图片", "minutes": 10, "note": "顺手回顾一段记忆" },
+    { "id": 7, "topic": "运动", "title": "换一条路线走回宿舍", "minutes": 10, "note": "顺便看看没见过的角落" },
+    { "id": 8, "topic": "创作", "title": "写下三件今天值得感恩的小事", "minutes": 5, "note": "越小越具体越好" },
+    { "id": 9, "topic": "创作", "title": "学一个简单的折纸", "minutes": 5, "note": "跟着教程做一遍" },
+    { "id": 10, "topic": "自然", "title": "安静听雨声或风声", "minutes": 5, "note": "做一次自然聆听练习" },
+    { "id": 11, "topic": "创作", "title": "给喜欢的物品拍一张特写照片", "minutes": 5, "note": "换一个角度看日常" },
+    { "id": 12, "topic": "安静", "title": "慢慢吃一顿饭，不看手机", "minutes": 20, "note": "专心感受味道" },
+    { "id": 13, "topic": "创作", "title": "抄写一句喜欢的短句", "minutes": 5, "note": "一笔一画地写" },
+    { "id": 14, "topic": "安静", "title": "尝试站立冥想 2 分钟", "minutes": 2, "note": "只关注呼吸" },
+    { "id": 15, "topic": "创作", "title": "列出自己擅长的三件小事", "minutes": 5, "note": "不必是大事" },
+    { "id": 16, "topic": "自然", "title": "闻一闻好闻的东西", "minutes": 2, "note": "香薰、树叶或花茶都可以" },
+    { "id": 17, "topic": "音乐", "title": "跟着简单节拍轻轻拍手", "minutes": 3, "note": "不要求节拍准确" },
+    { "id": 18, "topic": "创作", "title": "给未来一周的自己写一句留言", "minutes": 5, "note": "一周后再打开" },
+    { "id": 19, "topic": "自然", "title": "辨认身边五种不同的声音", "minutes": 3, "note": "闭上眼更容易听到" },
+    { "id": 20, "topic": "安静", "title": "只做一件「无目的」的小事", "minutes": 10, "note": "不设目标，做完就结束" }
+  ]
+}

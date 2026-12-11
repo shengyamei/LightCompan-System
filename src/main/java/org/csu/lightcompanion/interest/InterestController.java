@@ -5,6 +5,7 @@ import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import lombok.RequiredArgsConstructor;
+import org.csu.lightcompanion.ai.AiFallbackTemplates;
 import org.csu.lightcompanion.ai.LlmService;
 import org.csu.lightcompanion.common.ApiResponse;
 import org.csu.lightcompanion.common.BizException;
@@ -16,6 +17,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.math.BigDecimal;
@@ -33,6 +35,7 @@ import java.util.Map;
 public class InterestController {
 
     private final InterestTryRepository repository;
+    private final InterestIdeaLibrary ideaLibrary;
     private final LlmService llmService;
 
     /** 主题列表（对话提炼的主题库） */
@@ -49,24 +52,35 @@ public class InterestController {
                     "desc", "把‘随便吃个饭’变成一次有伴的午餐或晚餐")
     );
 
-    private static final String INTEREST_SYSTEM_PROMPT =
-            "你是大学生的兴趣探索陪伴助手。通过追问帮助用户回顾做什么会忘记时间、做完更有精神还是更累，"
-                    + "提炼运动、自然、创作、音乐、社交等主题，提出校园内可执行、15-40 分钟、低成本的小尝试。"
-                    + "不贴‘潜力’标签，不做人格评价，把决定权交给用户。回复不超过 100 字。";
-
     /** 主题与小尝试卡（对话页使用） */
     @GetMapping("/topics")
     public ApiResponse<List<Map<String, Object>>> topics() {
         return ApiResponse.ok(TOPICS);
     }
 
-    /** 兴趣对话：LLM 追问 + 提炼（离线/失败降级为固定引导语） */
+    /**
+     * 成员D 兴趣小尝试素材 20 条（内容安全审核版）：
+     * 支持按主题筛选（如 topic=自然）；客户端用于"小尝试灵感"列表与换一批。
+     */
+    @GetMapping("/ideas")
+    public ApiResponse<Map<String, Object>> ideas(@RequestParam(required = false) String topic) {
+        List<InterestIdeaLibrary.Idea> list = ideaLibrary.all().stream()
+                .filter(idea -> topic == null || topic.isBlank() || idea.topic().equals(topic))
+                .toList();
+        return ApiResponse.ok(Map.of(
+                "version", ideaLibrary.version(),
+                "source", ideaLibrary.source(),
+                "total", list.size(),
+                "ideas", list));
+    }
+
+    /** 兴趣对话：LLM 追问 + 提炼（提示词集中管理；离线/失败降级为固定引导语） */
     @PostMapping("/chat")
     public ApiResponse<Map<String, Object>> chat(@Valid @RequestBody ChatRequest req) {
-        Long userId = UserContext.require();
-        String reply = llmService.chat(INTEREST_SYSTEM_PROMPT, req.message());
+        UserContext.require();
+        String reply = llmService.interestDialogue(req.message());
         if (reply == null || reply.isBlank()) {
-            reply = "（离线规则模式）可以想想：最近一次做什么事让你忘了时间？做完之后是更有精神，还是更累？";
+            reply = AiFallbackTemplates.interestWithEcho(req.message());
         }
         return ApiResponse.ok(Map.of("reply", reply, "offline", llmService.isOffline()));
     }

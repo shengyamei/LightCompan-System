@@ -2,66 +2,83 @@ package org.csu.lightcompanion.safety;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.csu.lightcompanion.rule.RedFlagRuleEngine;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDate;
+import java.util.Deque;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ConcurrentLinkedDeque;
+import java.util.stream.Collectors;
 
 /**
  * 红牌安全底座（规则优先于 LLM）：
- * 1. 红牌规则表常驻服务端，确定性匹配，命中即直接返回，不经大模型；
+ * 1. 红牌规则由 {@link RedFlagRuleEngine} 从规则文件加载，确定性匹配，命中即直接返回，不经大模型；
  * 2. 命中后当日进入"安全模式"：不再推荐运动/呼吸类建议；
- * 3. 红牌提示不提供"永久关闭"，只有"我知道了"（即接口只返回提示文案）。
+ * 3. 成员D 规则 D10「多项高危信号叠加或多次消极反馈累积」：
+ *    同一段文本命中 ≥2 条规则时升级为 MULTI 处置；同一用户 7 天内 ≥2 天命中时追加人工跟进提示；
+ * 4. 红牌提示不提供"永久关闭"，只有"我知道了"（即接口只返回提示文案）。
  */
 @Slf4j
 @Service
 @RequiredArgsConstructor
 public class SafetyService {
 
-    /** 红牌规则：主词命中（任一）+ 次词命中（任一，可为空） */
-    private static final List<RedFlagRule> RULES = List.of(
-            new RedFlagRule("R1", "immediate", List.of("胸痛", "胸口疼", "胸口痛"), List.of(),
-                    "胸口疼痛需要尽快就医确认原因。请立即就医或拨打 120，就医前停止剧烈活动。"),
-            new RedFlagRule("R2", "immediate", List.of("心慌", "心悸", "心跳很快"), List.of("晕厥", "晕倒", "呼吸困难", "喘不上气"),
-                    "心慌伴晕厥或呼吸困难是高危信号。请立即就医或拨打 120，不要独自行动。"),
-            new RedFlagRule("R3", "immediate", List.of("胸闷"), List.of("呼吸困难", "喘不上气", "晕厥"),
-                    "胸闷伴呼吸困难需要立即就医。请立即就医或拨打 120。"),
-            new RedFlagRule("R4", "immediate", List.of("晕厥", "晕倒", "昏倒", "晕过去"), List.of(),
-                    "晕厥需要尽快就医排查原因。请尽快就医，就医前不要单独行动。"),
-            new RedFlagRule("R5", "immediate", List.of("自伤", "自杀", "不想活", "伤害自己", "结束生命"), List.of(),
-                    "请立即联系学校心理中心、精神科急诊或拨打 120，并尽量不要独处。你现在最需要的是身边有人陪伴，这不是你一个人要扛的事。"),
-            new RedFlagRule("R6", "immediate", List.of("情绪低落", "持续低落", "抑郁"), List.of("无价值", "活着没意思", "自伤", "伤害自己"),
-                    "持续低落并出现自伤想法时，请立即联系学校心理中心、精神科急诊或拨打 120，不要独处。寻求帮助是有效的一步。"),
-            new RedFlagRule("R7", "urgent", List.of("失眠", "睡不着", "入睡困难"), List.of("两周", "持续", "影响白天", "白天困"),
-                    "若失眠持续两周以上且影响白天功能，建议就医或联系心理支持，不必一个人硬扛。"),
-            new RedFlagRule("R8", "urgent", List.of("头痛"), List.of("剧烈", "突然", "呕吐", "越来越重"),
-                    "剧烈或突然加重的头痛需要尽快就医排查。请尽快就医。"),
-            new RedFlagRule("R9", "urgent", List.of("腹痛"), List.of("剧烈", "持续", "黑便", "便血"),
-                    "剧烈或持续腹痛需要尽快就医排查。请尽快就医，就医前暂不进食刺激性食物。"),
-            new RedFlagRule("R10", "urgent", List.of("心慌", "心悸"), List.of(),
-                    "心慌可先坐下休息、缓慢呼吸，回顾近 24 小时咖啡因与睡眠。若不缓解或反复出现，建议就医检查。")
-    );
+    private final RedFlagRuleEngine ruleEngine;
 
     /** 当日安全模式缓存：userId → 命中日期（红牌命中后不再推荐运动/呼吸类建议） */
     private final Map<Long, LocalDate> safetyMode = new ConcurrentHashMap<>();
 
+    /** 近 7 天红牌命中日期（D10 多次消极反馈累积升级用，仅内存演示级） */
+    private final Map<Long, Deque<LocalDate>> hitHistory = new ConcurrentHashMap<>();
+
     /** 检测文本是否命中红牌规则；命中返回规则结果并进入安全模式 */
     public RedFlagResult check(Long userId, String text) {
-        if (text == null || text.isBlank()) {
+        RedFlagRuleEngine.Evaluation evaluation = ruleEngine.evaluate(text);
+        if (!evaluation.redFlag()) {
             return RedFlagResult.safe();
         }
-        for (RedFlagRule rule : RULES) {
-            if (hit(rule, text)) {
-                if (userId != null) {
-                    safetyMode.put(userId, LocalDate.now());
-                    log.warn("红牌规则命中: userId={}, rule={}", userId, rule.id());
-                }
-                return new RedFlagResult(true, rule.id(), rule.level(), rule.message());
-            }
+        if (userId != null) {
+            safetyMode.put(userId, LocalDate.now());
+            log.warn("红牌规则命中: userId={}, rule={}, hits={}", userId, evaluation.ruleId(),
+                    evaluation.hits().stream().map(RedFlagRuleEngine.Rule::id).toList());
         }
-        return RedFlagResult.safe();
+
+        // D10：多项高危信号叠加（同一段文本命中 ≥2 条规则）→ 升级为完整安全处置
+        boolean multiHit = evaluation.multiHit();
+        String ruleId = multiHit ? "MULTI" : evaluation.ruleId();
+        String level = multiHit ? "immediate" : evaluation.level();
+        String message = multiHit ? multiHitMessage(evaluation) : evaluation.message();
+
+        // D10：多次消极反馈累积（7 天内 ≥2 天命中）→ 追加人工跟进提示
+        if (userId != null && recentHitDays(userId) >= 2) {
+            message = message + "这已不是你第一次出现高风险表述，建议尽快把情况告诉信任的人，并联系学校心理中心获得持续支持。";
+        }
+
+        List<String> hits = evaluation.hits().stream().map(RedFlagRuleEngine.Rule::id).toList();
+        return new RedFlagResult(true, ruleId, level, message, hits);
+    }
+
+    /** 记录本次命中并返回近 7 天内命中的不同日期数 */
+    private long recentHitDays(Long userId) {
+        LocalDate today = LocalDate.now();
+        Deque<LocalDate> history = hitHistory.computeIfAbsent(userId, k -> new ConcurrentLinkedDeque<>());
+        history.addLast(today);
+        history.removeIf(day -> day.isBefore(today.minusDays(7)));
+        return history.stream().distinct().count();
+    }
+
+    /** D10 多项高危信号叠加文案（不展开规则细节，只提示升级处置） */
+    private String multiHitMessage(RedFlagRuleEngine.Evaluation evaluation) {
+        String titles = evaluation.hits().stream()
+                .map(RedFlagRuleEngine.Rule::title)
+                .distinct()
+                .limit(3)
+                .collect(Collectors.joining("、"));
+        return "你刚才的描述中出现了多项需要重视的风险信号（" + titles
+                + "）。请立即联系学校心理中心、辅导员或拨打 120；不要独处，尽快让身边的人知道你的情况。";
     }
 
     /** 今日是否处于安全模式（红牌命中后） */
@@ -69,16 +86,21 @@ public class SafetyService {
         return userId != null && LocalDate.now().equals(safetyMode.get(userId));
     }
 
+    /** 全部红牌规则（"安全与求助"页展示，内容由临床医学成员审核） */
     public List<RedFlagRule> allRules() {
-        return RULES;
+        return ruleEngine.allRules().stream()
+                .map(r -> new RedFlagRule(r.id(), r.level(), r.primary(), r.secondary(), r.message()))
+                .toList();
     }
 
-    private boolean hit(RedFlagRule rule, String text) {
-        boolean primary = rule.primary().stream().anyMatch(text::contains);
-        if (!primary) {
-            return false;
-        }
-        return rule.secondary().isEmpty() || rule.secondary().stream().anyMatch(text::contains);
+    /** 规则表版本（随规则文件 version 字段变化） */
+    public String ruleVersion() {
+        return ruleEngine.version();
+    }
+
+    /** 规则表来源说明（版本/条数/审核人） */
+    public String ruleSource() {
+        return ruleEngine.describe();
     }
 
     /** 红牌规则定义 */
@@ -86,11 +108,11 @@ public class SafetyService {
     }
 
     /** 检测结果 */
-    public record RedFlagResult(boolean redFlag, String ruleId, String level, String message) {
+    public record RedFlagResult(boolean redFlag, String ruleId, String level, String message, List<String> hits) {
 
         public static RedFlagResult safe() {
             return new RedFlagResult(false, null, null,
-                    "没有识别到需要立即就医的信号。规律作息、按需记录，继续保持对自己的观察。");
+                    "没有识别到需要立即就医的信号。规律作息、按需记录，继续保持对自己的观察。", List.of());
         }
     }
 }
