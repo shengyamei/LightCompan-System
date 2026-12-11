@@ -75,6 +75,29 @@ public class PreferenceService {
     }
 
     /**
+     * 读取情绪校准个人词典（key = moodDict）：
+     * {"corrections":{"脑子像浆糊":{"lastMood":"疲惫","count":2}}, "confirmed":{"脑子像浆糊":"疲惫"}}
+     */
+    public Map<String, Object> getMoodDict(Long userId) {
+        Map<String, Object> json = read(userId);
+        Object dict = json.get("moodDict");
+        Map<String, Object> result = new LinkedHashMap<>();
+        if (dict instanceof Map<?, ?> m) {
+            m.forEach((k, v) -> result.put(String.valueOf(k), v));
+        }
+        return result;
+    }
+
+    /** 保存情绪校准个人词典（连续 3 次同类纠正后由 MoodCalibrationService 写入） */
+    @Transactional
+    public void saveMoodDict(Long userId, Map<String, Object> moodDict) {
+        UserProfile p = loadProfile(userId);
+        Map<String, Object> json = read(userId);
+        json.put("moodDict", moodDict);
+        save(userId, p, json);
+    }
+
+    /**
      * 完成反馈后更新偏好权重：EMA new = α×feedback + (1-α)×old。
      * feedback ∈ [0,1]：不适合我=0.1、完成评分 5=0.95、1=0.15。
      */

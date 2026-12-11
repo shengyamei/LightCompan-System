@@ -23,7 +23,7 @@
 
 ### 2. 数据库
 
-无需手工建库：连接串带 `createDatabaseIfNotExist=true`，启动时自动创建 `lightcompanion` 库，并自动执行 `schema.sql`（13 张表 `CREATE TABLE IF NOT EXISTS`）与 `data.sql`（20 条建议库 + 8 条百科，`INSERT IGNORE` 幂等）。
+无需手工建库：连接串带 `createDatabaseIfNotExist=true`，启动时自动创建 `lightcompanion` 库，并自动执行 `schema.sql`（13 张表 `CREATE TABLE IF NOT EXISTS`）与 `data.sql`（50 条建议库 + 8 条百科，`INSERT IGNORE` 幂等）。其中 ID 21-50 为成员D 内容安全审核版 30 条建议。
 
 按需通过环境变量覆盖默认连接：
 
@@ -39,6 +39,12 @@
 
 ```powershell
 .\mvnw.cmd spring-boot:run
+```
+
+或使用启动脚本（密码仅注入当前进程环境，不落盘；支持 `-Offline` 断网模式与 `-Port` 改端口）：
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts/start-backend.ps1 -Password <MySQL密码>
 ```
 
 服务监听 `0.0.0.0:8080`（`SERVER_PORT` 可覆盖）。健康检查：
@@ -109,12 +115,16 @@ org.csu.lightcompanion
 
 ## 文档
 
-- 接口文档 v1.0：[docs/API.md](docs/API.md)（47 个接口 + 演示剧本）
+- 接口文档 v1.1：[docs/API.md](docs/API.md)（49 个接口 + 演示剧本，含成员D 内容安全资产与成员C 自检）
 - 数据库 DDL 与初始数据：`src/main/resources/schema.sql`、`data.sql`
+- 成员D 内容安全归档（13 工作表→代码资产映射）：[docs/member-d-content-safety.md](docs/member-d-content-safety.md)
+- 模块C 测试报告与缺陷清单：[docs/test-report.md](docs/test-report.md)
+- 现场演示脚本 v1：[docs/demo-script.md](docs/demo-script.md)
+- 技术答辩要点：[docs/defense-notes.md](docs/defense-notes.md)
 
 ## 答辩口径提示（成员A）
 
-1. **安全优先**：红牌规则先于 LLM 执行，命中后当日过滤运动类建议；LLM 输出统一安全过滤 + 免责脚注；红牌提示不可永久关闭。
+1. **安全优先**：红牌规则先于 LLM 执行（v2.0，18 条，含成员D 临床规则与跨类别叠加判定），命中后当日过滤运动类建议；LLM 输出统一安全过滤 + 免责脚注；红牌提示不可永久关闭。
 2. **可解释**：状态分给出四维拆解、影响因素与 ≤120 字解释文案，完整度透明展示，基线分通用/个人两版。
 3. **不贴标签**：n≥3 才呈现关联观察且不写因果；兴趣探索只呈现"做完感觉更好"的事实。
 4. **隐私合规**：数据源授权可随时撤回、个人数据可导出、账号可注销、审计全留痕。
