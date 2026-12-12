@@ -108,7 +108,7 @@ powershell -ExecutionPolicy Bypass -File scripts/api-smoke-test.ps1 -ResetDemo
 | D-04 | 中 | 同类别躯体规则叠加（R2+R4）被误升级为 MULTI | 叠加判定未区分类别 | 规则增加 `category`，仅**跨类别** ≥2 才升级 | ✅ 已修复 |
 | D-05 | 阻断 | e2e 脚本在 PowerShell 5.1 下直接解析失败（中文用例乱码、引号配对错误） | 4 个 `.ps1` 均为 UTF-8 无 BOM，PS 5.1 按 ANSI/GBK 解码 | 全部脚本统一改为 UTF-8 with BOM | ✅ 已修复（实机首轮暴露） |
 | D-06 | 阻断 | 未登录/伪造 token 访问受保护接口返回 HTTP 500 而非 401 | `AuthInterceptor` 用 `Map.of` 构造含 `data=null` 的响应体，`Map.of` 不接受 null 抛 NPE | 改用 `ApiResponse.error(401, "请先登录")` 标准结构；e2e 断言 `http=401` 复验通过 | ✅ 已修复（实机首轮暴露） |
-| D-07 | 高 | `/api/admin/demo/reset` 失败：`Duplicate entry 'demo' for key 'user.uk_user_account'` | 同一事务内"删用户→重建"，Hibernate flush 顺序 insert 先于 delete | 删除后先 `userRepository.flush()` 落库，再重建演示数据 | ✅ 已修复（实机首轮暴露） |
+| D-07 | 高 | `/api/admin/demo/reset` 失败：`Duplicate entry 'demo' for key 'user.uk_user_account'` | 同一事务内"删用户→重建"，Hibernate flush 顺序 insert 先于 delete | 删除后先 `userRepository.flush()` 落库，再重建演示数据；同轮复核发现并补齐 `user_profile`/`state_score`/`data_source` 三表清理（与 `UserDataController.deleteAccount` 对齐），否则每次重置累积孤儿行 | ✅ 已修复（实机首轮暴露） |
 
 ## 8. 性能与稳定性（2026-12-12 实机执行）
 
@@ -127,6 +127,8 @@ powershell -ExecutionPolicy Bypass -File scripts/api-smoke-test.ps1 -ResetDemo
 - LLM 链路三重保护已验证（代码级单测覆盖）：无 Key 自动跳过、失败 5 分钟冷却、断网一键降级。
 
 ## 9. 风险与建议
+
+> **D-06/D-07 修复复核（2026-12-12）**：独立代码审查确认两处修复方向与实现正确（Jackson 3 序列化逐字段兼容、flush 在启动自调用路径不会被触发、无外键约束、回滚语义完整）；复核发现 `reset()` 漏删 `user_profile`/`state_score`/`data_source` 已补充，e2e 新增 401 响应体断言（`code=401` 且 `data=null`）；重复 reset 实测幂等（连续两次 code=0），孤儿行计数重置前后不增长（profile 删旧建新净增 0）。遗留非阻断项：并发双击 reset 仍可能 500（无数据损坏）、reset 后旧 token 不失效（既有设计，演示时重置后需重新登录）。
 
 1. 实机 e2e（39/39）与性能基线（P95 ≤16.6ms）已于 2026-12-12 补跑全绿，原"实机未跑"验收风险**已消除**（见 §6/§8）；
 2. 实机补跑暴露的 3 个缺陷（D-05 脚本编码、D-06 401 被打成 500、D-07 demo 重置冲突）均已修复并回归（单测 83/83 + e2e 39/39）；

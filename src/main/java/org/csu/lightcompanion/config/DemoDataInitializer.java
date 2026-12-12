@@ -2,6 +2,7 @@ package org.csu.lightcompanion.config;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.csu.lightcompanion.auth.DataSourceAuthRepository;
 import org.csu.lightcompanion.auth.User;
 import org.csu.lightcompanion.auth.UserProfile;
 import org.csu.lightcompanion.auth.UserProfileRepository;
@@ -16,6 +17,7 @@ import org.csu.lightcompanion.interest.InterestTry;
 import org.csu.lightcompanion.interest.InterestTryRepository;
 import org.csu.lightcompanion.plan.PlanReminder;
 import org.csu.lightcompanion.plan.PlanReminderRepository;
+import org.csu.lightcompanion.score.StateScoreRepository;
 import org.csu.lightcompanion.suggestion.SuggestionEvent;
 import org.csu.lightcompanion.suggestion.SuggestionEventRepository;
 import org.mindrot.jbcrypt.BCrypt;
@@ -49,6 +51,8 @@ public class DemoDataInitializer implements CommandLineRunner {
     private final SuggestionEventRepository suggestionEventRepository;
     private final PlanReminderRepository planReminderRepository;
     private final InterestTryRepository interestTryRepository;
+    private final StateScoreRepository scoreRepository;
+    private final DataSourceAuthRepository dataSourceAuthRepository;
 
     @Override
     public void run(String... args) {
@@ -62,13 +66,18 @@ public class DemoDataInitializer implements CommandLineRunner {
     /** 一键重置演示数据：清空后重建（仅影响演示账号数据） */
     @Transactional
     public void reset() {
+        // 删除顺序与 UserDataController.deleteAccount 保持一致：子表 → 用户
         userRepository.findByAccount(DEMO_ACCOUNT).ifPresent(u -> {
             deviceDataRepository.deleteByUserIdAndIsDemo(u.getId(), true);
             checkinRepository.deleteByUserId(u.getId());
             activityLogRepository.deleteByUserId(u.getId());
+            scoreRepository.deleteByUserId(u.getId());
             suggestionEventRepository.deleteByUserId(u.getId());
             planReminderRepository.deleteByUserId(u.getId());
             interestTryRepository.deleteByUserId(u.getId());
+            dataSourceAuthRepository.findByUserIdOrderByIdAsc(u.getId())
+                    .forEach(dataSourceAuthRepository::delete);
+            profileRepository.deleteById(u.getId());
             userRepository.delete(u);
             // Hibernate 同一事务内 flush 顺序为 insert 先于 delete，必须先落库删除再重建，
             // 否则重复点击重置会触发 uk_user_account 唯一键冲突（Duplicate entry 'demo'）

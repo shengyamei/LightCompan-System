@@ -60,20 +60,29 @@ function Step {
     }
 }
 
-# 401 等 HTTP 状态码断言（PS 5.1: WebException.Response.StatusCode）
+# 401 等 HTTP 状态码断言（PS 5.1: WebException.Response.StatusCode），同时返回 body 供结构断言
 function Invoke-ExpectedHttpStatus {
     param([string]$Method, [string]$Path, [int]$Expected, [string]$Token = $null)
-    $headers = @{}
-    if ($Token) { $headers["Authorization"] = "Bearer $Token" }
+    $request = [System.Net.HttpWebRequest]::Create("$BaseUrl$Path")
+    $request.Method = $Method
+    $request.Timeout = 30000
+    if ($Token) { $request.Headers.Add("Authorization", "Bearer $Token") }
     $status = 0
+    $body = ""
     try {
-        Invoke-RestMethod -Uri "$BaseUrl$Path" -Method $Method -Headers $headers -TimeoutSec 30 | Out-Null
-    } catch {
+        $resp = $request.GetResponse()
+        $status = [int]$resp.StatusCode
+        $body = (New-Object System.IO.StreamReader($resp.GetResponseStream())).ReadToEnd()
+        $resp.Close()
+    } catch [System.Net.WebException] {
         $resp = $_.Exception.Response
-        if ($null -ne $resp) { $status = [int]$resp.StatusCode }
+        if ($null -ne $resp) {
+            $status = [int]$resp.StatusCode
+            $body = (New-Object System.IO.StreamReader($resp.GetResponseStream())).ReadToEnd()
+        }
     }
     Assert-True ($status -eq $Expected) "expected HTTP $Expected, got $status"
-    return $status
+    return [pscustomobject]@{ status = $status; body = $body }
 }
 
 Write-Host "LightCompan module C smoke test -> $BaseUrl" -ForegroundColor Cyan
@@ -342,13 +351,18 @@ Step "abnormal.interest-try-404" {
 }
 
 Step "abnormal.unauthorized 401" {
-    $status = Invoke-ExpectedHttpStatus GET "/api/score/today" 401
-    "http=$status"
+    $r = Invoke-ExpectedHttpStatus GET "/api/score/today" 401
+    $body = $r.body | ConvertFrom-Json
+    Assert-True ($body.code -eq 401) "body code=$($body.code)"
+    Assert-True ($null -eq $body.data) "body data should be null"
+    "http=$($r.status) body=code:401,data:null"
 }
 
 Step "abnormal.malformed-token 401" {
-    $status = Invoke-ExpectedHttpStatus GET "/api/score/today" 401 "not-a-valid-jwt"
-    "http=$status"
+    $r = Invoke-ExpectedHttpStatus GET "/api/score/today" 401 "not-a-valid-jwt"
+    $body = $r.body | ConvertFrom-Json
+    Assert-True ($body.code -eq 401) "body code=$($body.code)"
+    "http=$($r.status) body=code:401"
 }
 
 # ---------------------------------------------------------------- 9. offline degradation (switch on, verify, restore)
