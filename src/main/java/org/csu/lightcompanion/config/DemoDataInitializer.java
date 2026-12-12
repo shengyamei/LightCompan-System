@@ -70,6 +70,9 @@ public class DemoDataInitializer implements CommandLineRunner {
             planReminderRepository.deleteByUserId(u.getId());
             interestTryRepository.deleteByUserId(u.getId());
             userRepository.delete(u);
+            // Hibernate 同一事务内 flush 顺序为 insert 先于 delete，必须先落库删除再重建，
+            // 否则重复点击重置会触发 uk_user_account 唯一键冲突（Duplicate entry 'demo'）
+            userRepository.flush();
         });
 
         User demo = new User();

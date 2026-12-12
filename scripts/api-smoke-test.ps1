@@ -1,4 +1,4 @@
-#requires -Version 5.1
+﻿#requires -Version 5.1
 <#
 LightCompan module C API smoke test (e2e-test v1.1, 2026-12-11).
 

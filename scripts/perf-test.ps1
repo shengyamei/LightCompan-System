@@ -1,4 +1,4 @@
-#requires -Version 5.1
+﻿#requires -Version 5.1
 <#
 LightCompan module C performance test (perf-test v1.0).
 

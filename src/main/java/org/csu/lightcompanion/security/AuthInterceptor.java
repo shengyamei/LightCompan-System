@@ -5,11 +5,11 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
 import org.csu.lightcompanion.audit.AuditService;
+import org.csu.lightcompanion.common.ApiResponse;
 import org.springframework.http.HttpMethod;
 import org.springframework.stereotype.Component;
 import org.springframework.web.servlet.HandlerInterceptor;
 
-import java.util.Map;
 import java.util.Set;
 
 /**
@@ -58,8 +58,9 @@ public class AuthInterceptor implements HandlerInterceptor {
         if (userId == null) {
             response.setStatus(401);
             response.setContentType("application/json;charset=UTF-8");
+            // 注意：Map.of 不接受 null 值，统一改用 ApiResponse 输出标准结构（data=null）
             response.getWriter().write(objectMapper.writeValueAsString(
-                    Map.of("code", 401, "message", "请先登录", "data", null)));
+                    ApiResponse.error(401, "请先登录")));
             return false;
         }
         request.setAttribute(ATTR_USER_ID, userId);
