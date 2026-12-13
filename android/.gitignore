@@ -1,0 +1,16 @@
+# Gradle 构建产物
+/build/
+/app/build/
+.gradle/
+.kotlin/
+
+# 本机配置
+local.properties
+
+# IDE
+.idea/
+*.iml
+.DS_Store
+
+# 日志与临时文件
+*.log
