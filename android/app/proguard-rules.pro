@@ -1,0 +1,1 @@
+# 轻伴 B 端（Android）混淆规则占位：release 当前未开启 minify。
