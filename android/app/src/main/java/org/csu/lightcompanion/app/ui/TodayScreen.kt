@@ -2,6 +2,7 @@ package org.csu.lightcompanion.app.ui
 
 import org.csu.lightcompanion.app.data.OfflineQueue
 import org.csu.lightcompanion.app.data.JsonCache
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -11,8 +12,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
@@ -27,11 +30,18 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import org.csu.lightcompanion.app.data.MeResult
 import org.csu.lightcompanion.app.data.Repo
 import org.csu.lightcompanion.app.data.TodayStatus
 import org.csu.lightcompanion.app.notify.PlanCache
 import org.csu.lightcompanion.app.notify.ReminderScheduler
+import org.csu.lightcompanion.app.ui.theme.Ink
+import org.csu.lightcompanion.app.ui.theme.InkSoft
+import org.csu.lightcompanion.app.ui.theme.PaperWhite
+import org.csu.lightcompanion.app.ui.theme.Terracotta
+import org.csu.lightcompanion.app.ui.theme.bandAccent
+import org.csu.lightcompanion.app.ui.theme.bandTape
 import androidx.compose.ui.platform.LocalContext
 
 @Composable
@@ -78,9 +88,10 @@ fun TodayScreen(onRecord: () -> Unit, onPlans: () -> Unit, onLogout: () -> Unit)
     }
 
     val s = status!!
+    val accent = bandAccent(s.band)
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(PagePadding),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+        verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             Column {
@@ -88,12 +99,12 @@ fun TodayScreen(onRecord: () -> Unit, onPlans: () -> Unit, onLogout: () -> Unit)
                 Text(
                     listOfNotNull(me?.nickname?.ifBlank { me?.account }, prettyTime(s.date), s.baselineVersion).joinToString(" · "),
                     style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.outline
+                    color = InkSoft
                 )
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 DemoBadge(me?.demo == true)
-                TextButton(onClick = { refresh++ }) { Text("刷新") }
+                TextButton(onClick = { refresh++ }) { Text("刷新", color = Terracotta) }
             }
         }
 
@@ -113,23 +124,41 @@ fun TodayScreen(onRecord: () -> Unit, onPlans: () -> Unit, onLogout: () -> Unit)
             }
         }
 
-        SectionCard {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.Bottom) {
+        // ===== 今日手账页：大分数 + 荧光笔维度 =====
+        PaperCard(tapeColor = bandTape(s.band)) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 Column {
-                    Text(fmt1(s.totalScore), style = MaterialTheme.typography.headlineLarge)
-                    Text("总分 / 100", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.outline)
+                    Text("今日心情分", style = MaterialTheme.typography.bodyMedium, color = InkSoft)
+                    Row(verticalAlignment = Alignment.Bottom) {
+                        Text(
+                            fmt1(s.totalScore),
+                            style = MaterialTheme.typography.headlineLarge.copy(fontSize = 52.sp, lineHeight = 56.sp),
+                            color = accent
+                        )
+                        Text(
+                            " / 100",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = InkSoft,
+                            modifier = Modifier.padding(bottom = 9.dp)
+                        )
+                    }
+                    Text("总分 / 100", style = MaterialTheme.typography.bodyMedium, color = InkSoft)
                 }
                 Column(horizontalAlignment = Alignment.End) {
-                    Pill(s.band ?: "暂无档位")
-                    Spacer(Modifier.height(4.dp))
+                    Pill(
+                        s.band ?: "暂无档位",
+                        PaperWhite,
+                        accent
+                    )
+                    Spacer(Modifier.height(6.dp))
                     Text(
                         "完整度 ${(s.completeness * 100).toInt()}%",
                         style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.outline
+                        color = InkSoft
                     )
                 }
             }
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(10.dp))
             val weightOf: (String) -> Double? = { dim ->
                 s.factors.firstOrNull { it.dimension == dim }?.weight
             }
@@ -153,27 +182,37 @@ fun TodayScreen(onRecord: () -> Unit, onPlans: () -> Unit, onLogout: () -> Unit)
             Text(
                 "AI 生成、仅供参考；不作为医学评估",
                 style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.outline
+                color = InkSoft
             )
             if (s.baseline != null) {
                 Spacer(Modifier.height(4.dp))
                 Text(
                     "个人基线 ${fmt1(s.baseline)}（${s.baselineVersion ?: "general"}）",
                     style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.outline
+                    color = InkSoft
                 )
             }
         }
 
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
-            Button(onClick = onRecord, modifier = Modifier.weight(1f)) { Text("10 秒记录") }
-            OutlinedButton(onClick = onPlans, modifier = Modifier.weight(1f)) { Text("我的计划") }
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth()) {
+            Button(
+                onClick = onRecord,
+                shape = RoundedCornerShape(8.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = Terracotta),
+                modifier = Modifier.weight(1f).height(52.dp)
+            ) { Text("10 秒记录") }
+            OutlinedButton(
+                onClick = onPlans,
+                shape = RoundedCornerShape(8.dp),
+                border = BorderStroke(1.dp, Ink.copy(alpha = 0.45f)),
+                modifier = Modifier.weight(1f).height(52.dp)
+            ) { Text("我的计划") }
         }
 
         Text(
             "数据来源：穿戴导入 + 主动反馈；红牌场景优先展示求助入口",
             style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.outline,
+            color = InkSoft,
             modifier = Modifier.padding(bottom = 8.dp)
         )
     }

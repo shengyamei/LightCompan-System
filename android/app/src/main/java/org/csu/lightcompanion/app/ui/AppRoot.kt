@@ -19,6 +19,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
 import org.csu.lightcompanion.app.data.ApiClient
 import org.csu.lightcompanion.app.data.Store
 
@@ -58,18 +59,27 @@ fun AppRoot(startWith: String? = null) {
     }
 
     Scaffold(
+        containerColor = MaterialTheme.colorScheme.background,
         bottomBar = {
-            NavigationBar {
-                Tab.entries.forEach { item ->
-                    NavigationBarItem(
-                        selected = tab == item && overlay == null,
-                        onClick = {
-                            overlay = null
-                            tab = item
-                        },
-                        icon = { Text(item.glyph, style = MaterialTheme.typography.titleMedium) },
-                        label = { Text(item.label) }
-                    )
+            Surface(
+                color = MaterialTheme.colorScheme.surface,
+                shadowElevation = 10.dp
+            ) {
+                NavigationBar(
+                    containerColor = MaterialTheme.colorScheme.surface,
+                    tonalElevation = 0.dp
+                ) {
+                    Tab.entries.forEach { item ->
+                        NavigationBarItem(
+                            selected = tab == item && overlay == null,
+                            onClick = {
+                                overlay = null
+                                tab = item
+                            },
+                            icon = { Text(item.glyph, style = MaterialTheme.typography.titleMedium) },
+                            label = { Text(item.label) }
+                        )
+                    }
                 }
             }
         }

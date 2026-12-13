@@ -1,8 +1,10 @@
 package org.csu.lightcompanion.app.ui
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
@@ -11,7 +13,9 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
@@ -23,9 +27,26 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import org.csu.lightcompanion.app.ui.theme.ActivityOrange
+import org.csu.lightcompanion.app.ui.theme.BodyGreen
+import org.csu.lightcompanion.app.ui.theme.Ink
+import org.csu.lightcompanion.app.ui.theme.MoodPurple
+import org.csu.lightcompanion.app.ui.theme.SleepBlue
+import org.csu.lightcompanion.app.ui.theme.TapeButter
+import org.csu.lightcompanion.app.ui.theme.Terracotta
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -45,57 +66,131 @@ fun prettyTime(raw: String?): String {
 
 fun todayIso(): String = SimpleDateFormat("yyyy-MM-dd", Locale.CHINA).format(Date())
 
-/** 大圆角卡片容器 */
-@Composable
-fun SectionCard(
-    modifier: Modifier = Modifier,
-    title: String? = null,
-    content: @Composable ColumnScope.() -> Unit
-) {
-    Surface(
-        modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(20.dp),
-        color = MaterialTheme.colorScheme.surface,
-        tonalElevation = 1.dp
-    ) {
-        Column(Modifier.padding(18.dp)) {
-            if (!title.isNullOrBlank()) {
-                Text(title, style = MaterialTheme.typography.titleMedium)
-                Spacer(Modifier.height(10.dp))
-            }
-            content()
-        }
-    }
+/** 维度对应的荧光笔色 */
+fun dimensionColor(label: String): Color = when {
+    label.contains("睡眠") -> SleepBlue
+    label.contains("活动") -> ActivityOrange
+    label.contains("情绪") -> MoodPurple
+    label.contains("身体") -> BodyGreen
+    else -> Terracotta
 }
 
-/** 快捷选项 chip（点击切换），不依赖实验性 API */
+/** 手账虚线描边 */
+fun Modifier.paperDashedBorder(
+    color: Color,
+    corner: Dp,
+    strokeWidth: Dp = 1.2.dp,
+    dash: Dp = 6.dp,
+    gap: Dp = 4.5.dp
+): Modifier = drawBehind {
+    val stroke = Stroke(
+        width = strokeWidth.toPx(),
+        pathEffect = PathEffect.dashPathEffect(floatArrayOf(dash.toPx(), gap.toPx()))
+    )
+    val inset = strokeWidth.toPx() / 2f
+    drawRoundRect(
+        color = color,
+        topLeft = Offset(inset, inset),
+        size = Size(size.width - strokeWidth.toPx(), size.height - strokeWidth.toPx()),
+        cornerRadius = CornerRadius(corner.toPx(), corner.toPx()),
+        style = stroke
+    )
+}
+
+/** 手账纸片卡片：纸白底 + 虚线描边 + 右上角斜贴的纸胶带 */
 @Composable
-fun Chip(label: String, selected: Boolean, onClick: () -> Unit) {
+fun PaperCard(
+    modifier: Modifier = Modifier,
+    tapeColor: Color = TapeButter,
+    content: @Composable ColumnScope.() -> Unit
+) {
     val scheme = MaterialTheme.colorScheme
-    Surface(
-        shape = RoundedCornerShape(50),
-        color = if (selected) scheme.primaryContainer else Color.Transparent,
-        border = BorderStroke(1.dp, if (selected) scheme.primary else scheme.outline.copy(alpha = 0.5f)),
-        modifier = Modifier.clickable { onClick() }
-    ) {
-        Text(
-            text = label,
-            modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
-            style = MaterialTheme.typography.bodyMedium,
-            color = if (selected) scheme.onPrimaryContainer else scheme.onSurface
+    Box(modifier.fillMaxWidth()) {
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .shadow(1.5.dp, RoundedCornerShape(10.dp))
+                .background(scheme.surface, RoundedCornerShape(10.dp))
+                .paperDashedBorder(scheme.outlineVariant, 10.dp)
+                .padding(horizontal = 18.dp, vertical = 16.dp)
+        ) {
+            content()
+        }
+        // 纸胶带
+        Box(
+            Modifier
+                .align(Alignment.TopEnd)
+                .offset(x = (-18).dp, y = (-7).dp)
+                .rotate(-5f)
+                .width(62.dp)
+                .height(16.dp)
+                .background(tapeColor.copy(alpha = 0.6f), RoundedCornerShape(1.dp))
         )
     }
 }
 
-/** 标签胶囊 */
+/** 大纸片卡片容器，可带标题 */
 @Composable
-fun Pill(text: String, color: Color = MaterialTheme.colorScheme.primaryContainer) {
-    Surface(shape = RoundedCornerShape(50), color = color) {
+fun SectionCard(
+    modifier: Modifier = Modifier,
+    title: String? = null,
+    tapeColor: Color = TapeButter,
+    content: @Composable ColumnScope.() -> Unit
+) {
+    PaperCard(modifier = modifier, tapeColor = tapeColor) {
+        if (!title.isNullOrBlank()) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("✎", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.titleMedium)
+                Spacer(Modifier.width(6.dp))
+                Text(title, style = MaterialTheme.typography.titleMedium)
+            }
+            Spacer(Modifier.height(10.dp))
+        }
+        content()
+    }
+}
+
+/** 快捷选项 chip（点击切换）：和纸胶带质感 */
+@Composable
+fun Chip(label: String, selected: Boolean, onClick: () -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    Box(
+        Modifier
+            .rotate(if (selected) -1.2f else 0f)
+            .shadow(if (selected) 1.dp else 0.dp, RoundedCornerShape(4.dp))
+            .background(
+                if (selected) scheme.primary.copy(alpha = 0.88f) else scheme.secondaryContainer.copy(alpha = 0.6f),
+                RoundedCornerShape(4.dp)
+            )
+            .clickable { onClick() }
+            .padding(horizontal = 14.dp, vertical = 8.dp)
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.bodyMedium,
+            color = if (selected) scheme.onPrimary else scheme.onSurface
+        )
+    }
+}
+
+/** 标签：印章/贴纸样式（细描边） */
+@Composable
+fun Pill(
+    text: String,
+    color: Color = MaterialTheme.colorScheme.secondaryContainer,
+    contentColor: Color? = null
+) {
+    Surface(
+        shape = RoundedCornerShape(4.dp),
+        color = color,
+        border = BorderStroke(1.dp, (contentColor ?: Ink).copy(alpha = 0.35f))
+    ) {
         Text(
             text = text,
             modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
             style = MaterialTheme.typography.bodyMedium,
-            fontWeight = FontWeight.Medium
+            fontWeight = FontWeight.Medium,
+            color = contentColor ?: MaterialTheme.colorScheme.onSurface
         )
     }
 }
@@ -103,7 +198,7 @@ fun Pill(text: String, color: Color = MaterialTheme.colorScheme.primaryContainer
 @Composable
 fun DemoBadge(demo: Boolean) {
     if (demo) {
-        Pill("演示数据", MaterialTheme.colorScheme.tertiaryContainer)
+        Pill("演示数据", MaterialTheme.colorScheme.tertiaryContainer, MaterialTheme.colorScheme.onTertiaryContainer)
     }
 }
 
@@ -114,9 +209,9 @@ fun LoadingBox() {
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        CircularProgressIndicator()
+        CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
         Spacer(Modifier.height(12.dp))
-        Text("加载中…", style = MaterialTheme.typography.bodyMedium)
+        Text("加载中…", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.outline)
     }
 }
 
@@ -129,32 +224,44 @@ fun ErrorBox(message: String, onRetry: () -> Unit) {
     ) {
         Text("加载失败", style = MaterialTheme.typography.titleMedium)
         Spacer(Modifier.height(8.dp))
-        Text(message, style = MaterialTheme.typography.bodyMedium)
+        Text(message, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.outline)
         Spacer(Modifier.height(8.dp))
         TextButton(onClick = onRetry) { Text("重试") }
     }
 }
 
-/** 维度条：分数 0-100 + 权重 */
+/** 维度条：荧光笔划线效果（分数 0-100 + 权重） */
 @Composable
 fun ScoreBar(label: String, score: Double?, weight: Double?) {
     val value = ((score ?: 0.0) / 100.0).coerceIn(0.0, 1.0).toFloat()
-    Column(Modifier.padding(vertical = 6.dp)) {
+    val barColor = dimensionColor(label)
+    val scheme = MaterialTheme.colorScheme
+    Column(Modifier.padding(vertical = 7.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text(label, style = MaterialTheme.typography.bodyMedium)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    Modifier.size(7.dp).background(barColor, RoundedCornerShape(1.dp))
+                )
+                Spacer(Modifier.width(7.dp))
+                Text(label, style = MaterialTheme.typography.bodyMedium)
+            }
             Text(
                 buildString {
                     append(fmt1(score))
                     if (weight != null && weight > 0) append(" · 权重 ").append((weight * 100).toInt()).append("%")
                 },
-                style = MaterialTheme.typography.bodyMedium
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = FontWeight.SemiBold,
+                color = scheme.onSurface
             )
         }
-        Spacer(Modifier.height(4.dp))
+        Spacer(Modifier.height(6.dp))
         LinearProgressIndicator(
             progress = { value },
-            modifier = Modifier.fillMaxWidth().height(8.dp),
-            strokeCap = androidx.compose.ui.graphics.StrokeCap.Round
+            modifier = Modifier.fillMaxWidth().height(10.dp),
+            color = barColor.copy(alpha = 0.75f),
+            trackColor = barColor.copy(alpha = 0.18f),
+            strokeCap = StrokeCap.Square
         )
     }
 }
